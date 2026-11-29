@@ -6,13 +6,18 @@
 //! - **Bandeja**: fechar a janela só esconde (a voz continua); sair pelo ícone.
 //! - **Abrir junto com o Windows** (plugin autostart), começando escondido.
 //! - **Uma instância só**: abrir de novo mostra a janela que já existe.
+//! - **Som da tela sem o Discord** (som.rs): grava só o som dos programas escolhidos,
+//!   deixando de fora o Discord e as vozes da própria sala do Prosa.
+
+mod som;
 
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
 const JANELA: &str = "principal";
@@ -29,6 +34,42 @@ fn definir_ptt(codigo: String, ptt: tauri::State<'_, Arc<Ptt>>) -> bool {
     let vk = tecla_virtual(&codigo).unwrap_or(0);
     ptt.tecla.store(vk, Ordering::Relaxed);
     vk != 0
+}
+
+/// A captura do som da tela em andamento (uma por vez).
+#[derive(Default)]
+struct SomTela(Mutex<Option<som::Captura>>);
+
+/// Programas com som aberto agora, para escolher "só um programa".
+#[tauri::command]
+async fn programas_com_som() -> Vec<som::Programa> {
+    som::programas()
+}
+
+/// Começa a gravar o som da tela: `so` = só esse programa; `excluir` = programas que
+/// ficam de fora (o próprio Prosa sempre fica). O som chega em `canal` em pedaços de
+/// 20 ms (48 kHz, estéreo, 16 bits).
+#[tauri::command]
+async fn iniciar_som_tela(
+    so: Option<String>,
+    excluir: Vec<String>,
+    canal: Channel<InvokeResponseBody>,
+    estado: tauri::State<'_, SomTela>,
+) -> Result<(), String> {
+    let regra = som::Regra { so: so.filter(|s| !s.is_empty()), excluir };
+    let captura = som::Captura::iniciar(regra, move |pedaco| {
+        canal.send(InvokeResponseBody::Raw(som::para_i16(pedaco))).is_ok()
+    })?;
+    let antiga = estado.0.lock().unwrap().replace(captura);
+    drop(antiga); // fora do lock: parar espera as gravações terminarem
+    Ok(())
+}
+
+#[tauri::command]
+async fn parar_som_tela(estado: tauri::State<'_, SomTela>) -> Result<(), String> {
+    let antiga = estado.0.lock().unwrap().take();
+    drop(antiga);
+    Ok(())
 }
 
 #[tauri::command]
@@ -165,7 +206,14 @@ pub fn run() {
             Some(vec![MINIMIZADO]),
         ))
         .manage(ptt)
-        .invoke_handler(tauri::generate_handler![definir_ptt, versao_desktop])
+        .manage(SomTela::default())
+        .invoke_handler(tauri::generate_handler![
+            definir_ptt,
+            versao_desktop,
+            programas_com_som,
+            iniciar_som_tela,
+            parar_som_tela
+        ])
         .setup(move |app| {
             let abrir = MenuItem::with_id(app, "abrir", "Abrir o Prosa", true, None::<&str>)?;
             let sair_voz =

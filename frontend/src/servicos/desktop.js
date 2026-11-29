@@ -48,6 +48,58 @@ export const inicioAutomatico = {
   mudar: (ligar) => invocar(ligar ? 'plugin:autostart|enable' : 'plugin:autostart|disable'),
 }
 
+/** Programas com som aberto agora: [{ executavel: "chrome.exe", tocando: true }]. */
+export const programasComSom = () => (noDesktop ? invocar('programas_com_som').catch(() => []) : Promise.resolve([]))
+
+// Os executáveis do Discord (normal, PTB e Canary).
+const DISCORD = ['discord.exe', 'discordptb.exe', 'discordcanary.exe']
+
+// O canal do Tauri entrega os bytes como ArrayBuffer, como array tipado ou (em pedaços
+// pequenos) como lista de números, dependendo da versão: aceita os três.
+function paraArrayBuffer(dados) {
+  if (dados instanceof ArrayBuffer) return dados
+  if (ArrayBuffer.isView(dados)) return dados.buffer.slice(dados.byteOffset, dados.byteOffset + dados.byteLength)
+  if (Array.isArray(dados)) return new Uint8Array(dados).buffer
+  return null
+}
+
+/**
+ * Som da tela gravado pelo programa para Windows, sem o Discord e sem as vozes da
+ * própria sala do Prosa. `programa` (ex.: "jogo.exe") grava só esse programa.
+ * Devolve uma faixa de áudio comum; parar a faixa encerra a gravação.
+ */
+export async function somDaTelaDesktop({ programa = '' } = {}) {
+  const ctx = new AudioContext({ sampleRate: 48000 })
+  try {
+    await ctx.audioWorklet.addModule('/som-tela-worklet.js')
+    const no = new AudioWorkletNode(ctx, 'som-tela', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] })
+    const destino = ctx.createMediaStreamDestination()
+    no.connect(destino)
+    const canal = new tauri.core.Channel()
+    canal.onmessage = (dados) => {
+      const b = paraArrayBuffer(dados)
+      if (b) no.port.postMessage(b, [b])
+    }
+    await invocar('iniciar_som_tela', { so: programa || null, excluir: DISCORD, canal })
+    await ctx.resume()
+    const faixa = destino.stream.getAudioTracks()[0]
+    // Quem para a faixa (ao parar de compartilhar ou sair da sala) também para a gravação.
+    const pararFaixa = faixa.stop.bind(faixa)
+    let parado = false
+    faixa.stop = () => {
+      pararFaixa()
+      if (parado) return
+      parado = true
+      invocar('parar_som_tela').catch(() => {})
+      ctx.close().catch(() => {})
+    }
+    return faixa
+  } catch (erro) {
+    ctx.close().catch(() => {})
+    throw erro
+  }
+}
+
 export const versaoDesktop = () => (noDesktop ? invocar('versao_desktop').catch(() => '') : Promise.resolve(''))
 
 export const LINK_DOWNLOAD = 'https://github.com/Cauan-Silva/prosa/releases/latest'

@@ -6,5 +6,13 @@
   "remote": {
     "urls": ["https://prosa-s4u4.onrender.com/*"]
   },
-  "permissions": ["core:default", "autostart:default", "allow-definir-ptt", "allow-versao-desktop"]
+  "permissions": [
+    "core:default",
+    "autostart:default",
+    "allow-definir-ptt",
+    "allow-versao-desktop",
+    "allow-programas-com-som",
+    "allow-iniciar-som-tela",
+    "allow-parar-som-tela"
+  ]
 }

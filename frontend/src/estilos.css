@@ -147,6 +147,9 @@ button.link {
   justify-self: start;
   font-size: 14px;
 }
+.formulario small button.link {
+  font-size: inherit;
+}
 .formulario button.link.esqueci {
   justify-self: end;
   margin-top: -6px;

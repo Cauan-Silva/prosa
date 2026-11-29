@@ -16,7 +16,7 @@ import { FONTES, TEMAS, coresDe } from '../servicos/aparencia.js'
 import { configSons, mudarSons, tocar } from '../servicos/sons.js'
 import { Processador, abrirMicrofone } from '../servicos/microfone.js'
 import { corHex } from '../servicos/formato.js'
-import { LINK_DOWNLOAD, inicioAutomatico, noDesktop, versaoDesktop } from '../servicos/desktop.js'
+import { LINK_DOWNLOAD, inicioAutomatico, noDesktop, programasComSom, versaoDesktop } from '../servicos/desktop.js'
 
 const ABAS = [
   ['conta', 'Minha conta', 'pessoas'],
@@ -707,7 +707,72 @@ function Voz() {
         />
       </div>
       <p className="dica">Se a sua placa de vídeo já comprime em AV1 ou VP9 (placas recentes da NVIDIA, AMD e Intel), o Prosa usa ela sozinho, sem precisar ligar isto.</p>
+      <SomDaTela voz={voz} m={m} />
     </section>
+  )
+}
+
+// Qual som vai junto com a tela compartilhada (só no programa para Windows).
+function SomDaTela({ voz, m }) {
+  const [programas, setProgramas] = useState(null)
+  const atualizar = () => programasComSom().then(setProgramas)
+  useEffect(() => {
+    if (noDesktop && voz.somTela === 'programa' && programas === null) atualizar()
+  }, [voz.somTela, programas])
+
+  if (!noDesktop) {
+    return (
+      <p className="dica">
+        No navegador, o som da tela compartilhada é o do computador inteiro (inclusive o Discord). No{' '}
+        <a className="link" href={LINK_DOWNLOAD} target="_blank" rel="noreferrer">
+          programa para Windows
+        </a>{' '}
+        dá para deixar o Discord de fora.
+      </p>
+    )
+  }
+  // a lista mostra também o programa salvo, mesmo que ele esteja fechado agora
+  const opcoes = [...(programas || [])]
+  if (voz.somTelaPrograma && !opcoes.some((p) => p.executavel === voz.somTelaPrograma)) {
+    opcoes.push({ executavel: voz.somTelaPrograma, tocando: false })
+  }
+  return (
+    <div className="formulario estreito">
+      <label>
+        Som que vai junto com a tela
+        <select value={voz.somTela} onChange={(e) => m({ somTela: e.target.value })}>
+          <option value="semDiscord">Todo o som do computador, menos o Discord</option>
+          <option value="programa">Só o som de um programa</option>
+          <option value="sistema">Todo o som do computador (inclui o Discord)</option>
+        </select>
+        <small>
+          {voz.somTela === 'sistema'
+            ? 'Quem assiste também ouve o Discord e as vozes desta sala.'
+            : 'As vozes desta sala nunca vão junto, então ninguém ouve o próprio eco. Precisa do Windows 10 (versão 2004) ou 11.'}
+        </small>
+      </label>
+      {voz.somTela === 'programa' && (
+        <label>
+          Programa
+          <select value={voz.somTelaPrograma} onChange={(e) => m({ somTelaPrograma: e.target.value })}>
+            <option value="">Escolha um programa…</option>
+            {opcoes.map((p) => (
+              <option key={p.executavel} value={p.executavel}>
+                {p.executavel.replace(/\.exe$/, '')}
+                {p.tocando ? ' (tocando agora)' : ''}
+              </option>
+            ))}
+          </select>
+          <small>
+            Aparecem os programas com som aberto. Não achou o seu? Abra o programa, deixe ele tocar algo e{' '}
+            <button type="button" className="link" onClick={atualizar}>
+              atualize a lista
+            </button>
+            .
+          </small>
+        </label>
+      )}
+    </div>
   )
 }
 

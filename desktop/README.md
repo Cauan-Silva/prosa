@@ -7,6 +7,7 @@ Programa feito com [Tauri 2](https://tauri.app): uma janela com o site do Prosa 
 - **Sem freio em segundo plano**: o WebView roda com o som liberado sem clique e sem a redução de timers de janelas escondidas, então a voz e o filtro de ruído funcionam normalmente com o Prosa no ícone.
 - **Abrir junto com o Windows** (em Configurações → App), começando escondido.
 - **Uma instância só**: abrir de novo mostra a janela que já está aberta.
+- **Som da tela sem o Discord**: ao compartilhar a tela, o som vai sem o Discord e sem as vozes da própria sala (ninguém ouve o próprio eco), ou só o som de um programa escolhido. O navegador só sabe pegar o som do computador inteiro; o programa usa a captura por processo do Windows 10 (2004+) e 11, gravando cada programa com som aberto e misturando (`src-tauri/src/som.rs`). Equalizadores que tocam de novo o som de todos (FxSound, Voicemeeter) ficam de fora. Escolha em Configurações → Voz → Transmissão de tela.
 
 O instalador tem uns 3 MB, porque usa o WebView2, o motor do Edge que já vem no Windows 10 e 11.
 

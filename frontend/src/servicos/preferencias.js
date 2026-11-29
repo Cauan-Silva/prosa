@@ -31,6 +31,10 @@ export const PADRAO = {
     volumeSaida: 1,
     volumes: {}, // volume de cada pessoa (id -> 0..2) e do som da tela de cada uma ("t" + id)
     telaPotente: false, // tela compartilhada em AV1/VP9 pelo processador quando a placa de vídeo não codifica
+    // Som da tela no programa para Windows: semDiscord (tudo menos o Discord e a sala),
+    // programa (só somTelaPrograma) ou sistema (tudo, como no navegador).
+    somTela: 'semDiscord',
+    somTelaPrograma: '',
     silenciados: [], // quem eu silenciei só para mim (ids, ou "t" + id para o som da tela)
   },
   notificacoes: {

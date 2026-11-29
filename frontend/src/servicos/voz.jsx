@@ -12,7 +12,7 @@ import { api, lerToken } from './api.js'
 import { salaDeVoz, tocar } from './sons.js'
 import { aoMudar, mudar, preferencias, usePreferencias } from './preferencias.js'
 import { Processador, abrirMicrofone } from './microfone.js'
-import { aoPttGlobal, aoSairDaVozDesktop, definirPttGlobal, noDesktop } from './desktop.js'
+import { aoPttGlobal, aoSairDaVozDesktop, definirPttGlobal, noDesktop, somDaTelaDesktop } from './desktop.js'
 
 const Contexto = createContext(null)
 const TIPOS = ['audio', 'camera', 'tela', 'telaAudio']
@@ -912,24 +912,41 @@ export function VozProvider({ children }) {
   const alternarTela = useCallback(async () => {
     const s = sessao.current
     if (!s) return
+    let aviso = ''
     try {
       if (s.faixas.tela) {
         await s.trocarFaixa('telaAudio', null)
         await s.trocarFaixa('tela', null)
       } else {
         const modo = modoDaTela(s.modoTela)
+        // No programa para Windows o som vem dos programas escolhidos (sem o Discord e sem
+        // as vozes desta sala); no navegador só dá para pegar o som do computador inteiro.
+        const voz = preferencias().voz
+        const somNativo = noDesktop && voz.somTela !== 'sistema'
         const m = await navigator.mediaDevices.getDisplayMedia({
           video: {
             frameRate: { ideal: modo.captura, max: modo.captura },
             width: { max: 1920 },
             height: { max: 1080 },
           },
-          // som da tela: sem os filtros de voz, que estragam música e jogo
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-          systemAudio: 'include',
+          ...(somNativo
+            ? { audio: false }
+            : {
+                // som da tela: sem os filtros de voz, que estragam música e jogo
+                audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+                systemAudio: 'include',
+              }),
         })
         const faixa = m.getVideoTracks()[0]
-        const som = m.getAudioTracks()[0] || null
+        let som = m.getAudioTracks()[0] || null
+        if (somNativo) {
+          try {
+            som = await somDaTelaDesktop({ programa: voz.somTela === 'programa' ? voz.somTelaPrograma : '' })
+          } catch (erro) {
+            som = null
+            aviso = typeof erro === 'string' ? `${erro} A tela vai sem som.` : 'Não foi possível gravar o som dos programas. A tela vai sem som.'
+          }
+        }
         faixa.contentHint = modo.dica
         if (som) som.contentHint = 'music'
         faixa.onended = async () => {
@@ -949,7 +966,7 @@ export function VozProvider({ children }) {
       }
       s.enviarEstado()
       tocar(s.faixas.tela ? 'ligar' : 'desligar')
-      setEstado((e) => ({ ...e, tela: !!s.faixas.tela, telaComSom: !!s.faixas.telaAudio, erro: '' }))
+      setEstado((e) => ({ ...e, tela: !!s.faixas.tela, telaComSom: !!s.faixas.telaAudio, erro: aviso }))
     } catch {
       // a pessoa cancelou a escolha da tela
     }
