@@ -1,12 +1,18 @@
-import { useEffect } from 'react'
-import Entrar from './paginas/Entrar.jsx'
-import RedefinirSenha from './paginas/RedefinirSenha.jsx'
-import Aplicativo from './paginas/Aplicativo.jsx'
-import { EstadoProvider } from './servicos/estado.jsx'
-import { VozProvider } from './servicos/voz.jsx'
+import { lazy, Suspense, useEffect } from 'react'
+import { lerToken } from './servicos/api.js'
 import { navegar, useCaminho } from './servicos/rota.jsx'
 import { useSessao } from './servicos/sessao.jsx'
 import { iniciarAparencia } from './servicos/aparencia.js'
+
+// Cada tela é um pedaço separado do JavaScript. Com um login salvo, o pedaço do aplicativo
+// começa a baixar já, junto com a consulta da conta, em vez de esperar ela responder.
+const carregarLogado = () => import('./paginas/Logado.jsx')
+if (lerToken()) carregarLogado()
+const Logado = lazy(carregarLogado)
+const Entrar = lazy(() => import('./paginas/Entrar.jsx'))
+const RedefinirSenha = lazy(() => import('./paginas/RedefinirSenha.jsx'))
+
+const carregandoTela = <div className="carregando-tela" aria-label="Carregando" />
 
 export default function App() {
   const { usuario, carregando } = useSessao()
@@ -26,14 +32,16 @@ export default function App() {
     if (usuario && caminho === '/entrar') navegar('/', { substituir: true })
   }, [usuario, carregando, caminho, convite, redefinindo])
 
-  if (redefinindo) return <RedefinirSenha />
-  if (carregando) return <div className="carregando-tela" aria-label="Carregando" />
-  if (!usuario) return <Entrar convite={convite} />
+  if (carregando) return carregandoTela
   return (
-    <EstadoProvider key={usuario.id}>
-      <VozProvider>
-        <Aplicativo caminho={caminho} />
-      </VozProvider>
-    </EstadoProvider>
+    <Suspense fallback={carregandoTela}>
+      {redefinindo ? (
+        <RedefinirSenha />
+      ) : !usuario ? (
+        <Entrar convite={convite} />
+      ) : (
+        <Logado usuario={usuario} caminho={caminho} />
+      )}
+    </Suspense>
   )
 }

@@ -64,7 +64,7 @@ export const TEMAS = [
 ]
 
 export const FONTES = [
-  { id: 'schibsted', nome: 'Schibsted Grotesk', css: "'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif" },
+  { id: 'schibsted', nome: 'Schibsted Grotesk', css: "'Schibsted Grotesk Variable', 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif" },
   { id: 'atkinson', nome: 'Atkinson (leitura fácil)', css: "'Atkinson Hyperlegible', ui-sans-serif, system-ui, sans-serif" },
   { id: 'nunito', nome: 'Nunito (arredondada)', css: "'Nunito', ui-sans-serif, system-ui, sans-serif" },
   { id: 'mono', nome: 'JetBrains Mono', css: "'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace" },

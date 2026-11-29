@@ -1,21 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Azulejo } from '../componentes/Azulejo.jsx'
 import Canais from '../componentes/Canais.jsx'
 import Conversa from '../componentes/Conversa.jsx'
 import Membros from '../componentes/Membros.jsx'
-import NovoServidor from '../componentes/NovoServidor.jsx'
-import ConfigServidor from '../componentes/ConfigServidor.jsx'
-import ConfigCanal from '../componentes/ConfigCanal.jsx'
-import Convidar from '../componentes/Convidar.jsx'
-import Configuracoes from '../componentes/Configuracoes.jsx'
 import CartaoMembro from '../componentes/CartaoMembro.jsx'
-import AceitarConvite from '../componentes/AceitarConvite.jsx'
 import { Amigos, BarraDiretas, ConversaDireta } from '../componentes/Diretas.jsx'
 import Icone from '../componentes/Icone.jsx'
 import { useEstado } from '../servicos/estado.jsx'
 import { navegar } from '../servicos/rota.jsx'
 import { api } from '../servicos/api.js'
 import { useNovaVersao } from '../servicos/versao.js'
+
+// Janelas que só abrem quando alguém clica: baixam na primeira vez que forem usadas.
+const NovoServidor = lazy(() => import('../componentes/NovoServidor.jsx'))
+const ConfigServidor = lazy(() => import('../componentes/ConfigServidor.jsx'))
+const ConfigCanal = lazy(() => import('../componentes/ConfigCanal.jsx'))
+const Convidar = lazy(() => import('../componentes/Convidar.jsx'))
+const Configuracoes = lazy(() => import('../componentes/Configuracoes.jsx'))
+const AceitarConvite = lazy(() => import('../componentes/AceitarConvite.jsx'))
 
 const CHAVE_CANAIS = 'prosa.ultimosCanais'
 function lerUltimos() {
@@ -261,16 +263,18 @@ export default function Aplicativo({ caminho }) {
         </main>
       )}
 
-      {modal?.tipo === 'novo' && <NovoServidor aoFechar={fechar} />}
-      {modal?.tipo === 'config-servidor' && visao && <ConfigServidor visao={visao} aba={modal.aba} aoFechar={fechar} />}
-      {modal?.tipo === 'config-canal' && visao && (
-        <ConfigCanal visao={visao} canal={visao.canais.find((c) => c.id === modal.canalId)} aoFechar={fechar} />
-      )}
-      {modal?.tipo === 'novo-canal' && visao && <ConfigCanal visao={visao} categoriaId={modal.categoriaId} tipoInicial={modal.tipoCanal} aoFechar={fechar} />}
-      {modal?.tipo === 'convidar' && visao && <Convidar visao={visao} canalId={modal.canalId || canalId} aoFechar={fechar} />}
-      {modal?.tipo === 'config' && <Configuracoes aba={modal.aba} aoFechar={fechar} />}
-      {perfilAberto && <CartaoMembro visao={visao} usuarioId={perfilAberto} aoFechar={() => setPerfilAberto(null)} />}
-      {convite && <AceitarConvite codigo={convite} aoFechar={() => navegar('/', { substituir: true })} />}
+      <Suspense fallback={null}>
+        {modal?.tipo === 'novo' && <NovoServidor aoFechar={fechar} />}
+        {modal?.tipo === 'config-servidor' && visao && <ConfigServidor visao={visao} aba={modal.aba} aoFechar={fechar} />}
+        {modal?.tipo === 'config-canal' && visao && (
+          <ConfigCanal visao={visao} canal={visao.canais.find((c) => c.id === modal.canalId)} aoFechar={fechar} />
+        )}
+        {modal?.tipo === 'novo-canal' && visao && <ConfigCanal visao={visao} categoriaId={modal.categoriaId} tipoInicial={modal.tipoCanal} aoFechar={fechar} />}
+        {modal?.tipo === 'convidar' && visao && <Convidar visao={visao} canalId={modal.canalId || canalId} aoFechar={fechar} />}
+        {modal?.tipo === 'config' && <Configuracoes aba={modal.aba} aoFechar={fechar} />}
+        {perfilAberto && <CartaoMembro visao={visao} usuarioId={perfilAberto} aoFechar={() => setPerfilAberto(null)} />}
+        {convite && <AceitarConvite codigo={convite} aoFechar={() => navegar('/', { substituir: true })} />}
+      </Suspense>
     </div>
   )
 }

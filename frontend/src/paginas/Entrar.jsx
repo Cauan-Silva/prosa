@@ -63,7 +63,13 @@ export default function Entrar({ convite }) {
   return (
     <main className="entrada">
       <div className="entrada-arte" aria-hidden="true">
-        <img src="/capa.webp" alt="" />
+        <img
+          src="/capa.webp"
+          srcSet="/capa-pequena.webp 512w, /capa.webp 1024w"
+          sizes="(max-width: 820px) 100vw, calc(100vw - 460px)"
+          alt=""
+          fetchPriority="high"
+        />
       </div>
       <section className="entrada-cartao">
         <h1 className="marca">
