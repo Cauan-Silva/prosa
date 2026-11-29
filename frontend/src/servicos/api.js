@@ -114,6 +114,8 @@ const q = (obj) => {
 export const api = {
   cadastrar: (dados) => pedir('POST', '/api/cadastro', dados),
   entrar: (login, senha) => pedir('POST', '/api/entrar', { login, senha }),
+  esqueciSenha: (email) => pedir('POST', '/api/senha/esqueci', { email }),
+  redefinirSenha: (token, senha) => pedir('POST', '/api/senha/redefinir', { token, senha }),
   eu: () => pedir('GET', '/api/eu'),
   alterarPerfil: (dados) => pedir('PATCH', '/api/eu', dados),
   salvarPreferencias: (prefs) => pedir('PUT', '/api/eu/preferencias', prefs),

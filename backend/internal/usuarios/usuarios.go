@@ -10,6 +10,7 @@ import (
 	"net/mail"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/Cauan-Silva/prosa/internal/api"
 	"github.com/Cauan-Silva/prosa/internal/arquivos"
 	"github.com/Cauan-Silva/prosa/internal/auth"
+	"github.com/Cauan-Silva/prosa/internal/email"
 	"github.com/Cauan-Silva/prosa/internal/eventos"
 )
 
@@ -39,10 +41,15 @@ type Servico struct {
 	pub     eventos.Publicador
 	// AoMudarStatus avisa o gateway quando a pessoa entra ou sai do modo invisível.
 	AoMudarStatus func(ctx context.Context, usuarioID int64, invisivel bool)
+
+	// Recuperação de senha (UsarRecuperacao).
+	carteiro    email.Carteiro
+	site        string
+	recuperando sync.WaitGroup
 }
 
 func NovoServico(db *sql.DB, emissor *auth.Emissor, armazem arquivos.Armazem, pub eventos.Publicador) *Servico {
-	return &Servico{db: db, emissor: emissor, hash: auth.HashSenha, armazem: armazem, pub: pub}
+	return &Servico{db: db, emissor: emissor, hash: auth.HashSenha, armazem: armazem, pub: pub, carteiro: email.Log{}}
 }
 
 var nomeUsuarioValido = regexp.MustCompile(`^[a-z0-9_.]{3,32}$`)
@@ -59,15 +66,24 @@ func Validar(nomeUsuario, nomeExibicao, email, senha string) (string, string, st
 		return "", "", "", api.NovoErro(http.StatusBadRequest, "O nome de exibição pode ter até 40 caracteres.")
 	case len(email) > 160 || !emailValido(email):
 		return "", "", "", api.NovoErro(http.StatusBadRequest, "Informe um e-mail válido.")
-	case utf8.RuneCountInString(senha) < 8:
-		return "", "", "", api.NovoErro(http.StatusBadRequest, "A senha precisa ter pelo menos 8 caracteres.")
-	case len(senha) > 200:
-		return "", "", "", api.NovoErro(http.StatusBadRequest, "A senha é longa demais.")
+	}
+	if err := validarSenha(senha); err != nil {
+		return "", "", "", err
 	}
 	if nomeExibicao == "" {
 		nomeExibicao = nomeUsuario
 	}
 	return nomeUsuario, nomeExibicao, email, nil
+}
+
+func validarSenha(senha string) error {
+	switch {
+	case utf8.RuneCountInString(senha) < 8:
+		return api.NovoErro(http.StatusBadRequest, "A senha precisa ter pelo menos 8 caracteres.")
+	case len(senha) > 200:
+		return api.NovoErro(http.StatusBadRequest, "A senha é longa demais.")
+	}
+	return nil
 }
 
 func emailValido(email string) bool {

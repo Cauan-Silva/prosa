@@ -20,6 +20,14 @@ type Config struct {
 	Instancia       string   // INSTANCIA: nome desta cópia do servidor (gerado se vazio)
 	LoginPorMinuto  int      // LOGIN_POR_MINUTO: tentativas de login/cadastro por IP (padrão 10)
 	EnderecoPublico string   // ENDERECO_PUBLICO: URL desta instância (usado pela voz em várias instâncias)
+	EnderecoSite    string   // ENDERECO_SITE: URL do site que vai no link de recuperar a senha
+
+	// E-mail (recuperação de senha). Sem SMTP_HOST o e-mail só aparece no log.
+	SMTPHost      string // SMTP_HOST
+	SMTPPorta     int    // SMTP_PORTA (padrão 587; 465 = TLS direto)
+	SMTPUsuario   string // SMTP_USUARIO
+	SMTPSenha     string // SMTP_SENHA
+	SMTPRemetente string // SMTP_REMETENTE (padrão: SMTP_USUARIO)
 
 	// Arquivos: S3 compatível (Backblaze B2, Cloudflare R2...) ou pasta local.
 	S3Endpoint string // S3_ENDPOINT
@@ -51,6 +59,9 @@ func Ler() (Config, error) {
 		Desenvolvimento: valor("AMBIENTE", "producao") == "desenvolvimento",
 		Instancia:       valor("INSTANCIA", ""),
 		EnderecoPublico: strings.TrimRight(valor("ENDERECO_PUBLICO", ""), "/"),
+		SMTPHost:        valor("SMTP_HOST", ""),
+		SMTPUsuario:     valor("SMTP_USUARIO", ""),
+		SMTPSenha:       valor("SMTP_SENHA", ""),
 		S3Endpoint:      valor("S3_ENDPOINT", ""),
 		S3Regiao:        valor("S3_REGIAO", "auto"),
 		S3Bucket:        valor("S3_BUCKET", ""),
@@ -69,6 +80,26 @@ func Ler() (Config, error) {
 	}
 	if c.LoginPorMinuto, err = strconv.Atoi(valor("LOGIN_POR_MINUTO", "10")); err != nil || c.LoginPorMinuto < 1 {
 		return c, errors.New("LOGIN_POR_MINUTO precisa ser um número positivo")
+	}
+	if c.SMTPPorta, err = strconv.Atoi(valor("SMTP_PORTA", "587")); err != nil || c.SMTPPorta < 1 {
+		return c, errors.New("SMTP_PORTA precisa ser um número positivo")
+	}
+	c.SMTPRemetente = valor("SMTP_REMETENTE", c.SMTPUsuario)
+	padraoSite := c.EnderecoPublico
+	if padraoSite == "" {
+		padraoSite = valor("RENDER_EXTERNAL_URL", "") // o Render define sozinho
+	}
+	if padraoSite == "" && c.Desenvolvimento {
+		padraoSite = "http://localhost:5173"
+	}
+	c.EnderecoSite = strings.TrimRight(valor("ENDERECO_SITE", padraoSite), "/")
+	if c.TemSMTP() {
+		if c.EnderecoSite == "" {
+			return c, errors.New("com SMTP_HOST, defina ENDERECO_SITE (ex.: https://prosa.exemplo.com) para o link de recuperar a senha")
+		}
+		if c.SMTPRemetente == "" {
+			return c, errors.New("com SMTP_HOST, defina SMTP_REMETENTE (ex.: Prosa <nao-responda@exemplo.com>)")
+		}
 	}
 	if c.PortaUDP, err = strconv.Atoi(valor("VOZ_PORTA_UDP", "0")); err != nil {
 		return c, errors.New("VOZ_PORTA_UDP precisa ser um número")
@@ -102,6 +133,9 @@ func Ler() (Config, error) {
 	}
 	return c, nil
 }
+
+// TemSMTP diz se há um servidor de e-mail configurado.
+func (c Config) TemSMTP() bool { return c.SMTPHost != "" }
 
 // TemS3 diz se os arquivos vão para um armazenamento S3.
 func (c Config) TemS3() bool {

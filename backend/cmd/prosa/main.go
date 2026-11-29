@@ -17,6 +17,7 @@ import (
 	"github.com/Cauan-Silva/prosa/internal/auth"
 	"github.com/Cauan-Silva/prosa/internal/banco"
 	"github.com/Cauan-Silva/prosa/internal/config"
+	"github.com/Cauan-Silva/prosa/internal/email"
 	"github.com/Cauan-Silva/prosa/internal/eventos"
 	"github.com/Cauan-Silva/prosa/internal/mensagens"
 	"github.com/Cauan-Silva/prosa/internal/presenca"
@@ -109,7 +110,17 @@ func rodar() error {
 		slog.Warn("voz sem TURN: funciona na mesma rede ou com UDP liberado; em hospedagens sem UDP (ex.: Render), configure TURN_URLS")
 	}
 
+	var carteiro email.Carteiro = email.Log{MostrarTexto: cfg.Desenvolvimento}
+	if cfg.TemSMTP() {
+		carteiro = email.SMTP{Host: cfg.SMTPHost, Porta: cfg.SMTPPorta, Usuario: cfg.SMTPUsuario, Senha: cfg.SMTPSenha, Remetente: cfg.SMTPRemetente}
+		slog.Info("e-mails pelo SMTP", "host", cfg.SMTPHost, "porta", cfg.SMTPPorta)
+	} else if !cfg.Desenvolvimento {
+		slog.Warn("sem SMTP_HOST: o e-mail de recuperar a senha não é enviado")
+	}
+
 	rotas, _ := servidor.Novo(servidor.Opcoes{
+		Carteiro:       carteiro,
+		EnderecoSite:   cfg.EnderecoSite,
 		Voz:            sfu,
 		DB:             db,
 		Emissor:        auth.NovoEmissor(cfg.SegredoJWT),

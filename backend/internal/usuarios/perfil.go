@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -49,6 +50,7 @@ func URLImagem(chave string) string {
 var statusValidos = map[string]bool{"online": true, "ausente": true, "ocupado": true, "invisivel": true}
 
 type pedidoPerfil struct {
+	NomeUsuario  *string `json:"nomeUsuario"`
 	NomeExibicao *string `json:"nomeExibicao"`
 	Bio          *string `json:"bio"`
 	Pronomes     *string `json:"pronomes"`
@@ -79,6 +81,13 @@ func (s *Servico) AlterarPerfil(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	novo := antes
+	if p.NomeUsuario != nil {
+		nome := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(*p.NomeUsuario), "@")))
+		if !nomeUsuarioValido.MatchString(nome) || strings.Contains(nome, "..") {
+			return api.NovoErro(http.StatusBadRequest, "O nome de usuário precisa ter de 3 a 32 caracteres: letras minúsculas, números, _ ou ponto.")
+		}
+		novo.NomeUsuario = nome
+	}
 	if p.NomeExibicao != nil {
 		nome := strings.Join(strings.Fields(*p.NomeExibicao), " ")
 		if n := utf8.RuneCountInString(nome); n < 1 || n > 40 {
@@ -126,11 +135,16 @@ func (s *Servico) AlterarPerfil(w http.ResponseWriter, r *http.Request) error {
 		}
 		novo.Status = *p.Status
 	}
-	if _, err := s.db.ExecContext(r.Context(), `
-		UPDATE usuarios SET nome_exibicao = $2, bio = $3, pronomes = $4, cor_perfil = $5, status = $6,
-		       status_texto = $7, status_emoji = $8, visual = $9
-		WHERE id = $1`, eu, novo.NomeExibicao, novo.Bio, novo.Pronomes, novo.CorPerfil, novo.Status,
-		novo.StatusTexto, novo.StatusEmoji, novo.Visual); err != nil {
+	_, err = s.db.ExecContext(r.Context(), `
+		UPDATE usuarios SET nome_usuario = $2, nome_exibicao = $3, bio = $4, pronomes = $5, cor_perfil = $6, status = $7,
+		       status_texto = $8, status_emoji = $9, visual = $10
+		WHERE id = $1`, eu, novo.NomeUsuario, novo.NomeExibicao, novo.Bio, novo.Pronomes, novo.CorPerfil, novo.Status,
+		novo.StatusTexto, novo.StatusEmoji, novo.Visual)
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+		return api.NovoErro(http.StatusConflict, "Esse nome de usuário já está em uso.")
+	}
+	if err != nil {
 		return err
 	}
 	if (antes.Status == "invisivel") != (novo.Status == "invisivel") && s.AoMudarStatus != nil {

@@ -15,6 +15,7 @@ import (
 	"github.com/Cauan-Silva/prosa/internal/arquivos"
 	"github.com/Cauan-Silva/prosa/internal/auth"
 	"github.com/Cauan-Silva/prosa/internal/diretas"
+	"github.com/Cauan-Silva/prosa/internal/email"
 	"github.com/Cauan-Silva/prosa/internal/eventos"
 	"github.com/Cauan-Silva/prosa/internal/gateway"
 	"github.com/Cauan-Silva/prosa/internal/mensagens"
@@ -41,6 +42,9 @@ type Opcoes struct {
 	Armazem        arquivos.Armazem
 	MaxAnexoMB     int
 	Instancia      string
+	// Recuperação de senha: por onde sai o e-mail (nil = só no log) e o endereço do site no link.
+	Carteiro     email.Carteiro
+	EnderecoSite string
 	// Rotas extras montadas por outros pacotes (gateway, voz), já com o caminho completo.
 	Extras map[string]http.Handler
 	// Telas é o frontend (nil = o embutido no binário).
@@ -62,6 +66,9 @@ func Novo(o Opcoes) (http.Handler, Servicos) {
 		Mensagens:  mensagens.NovoServico(o.DB, o.Publicador, o.Armazem, o.MaxAnexoMB),
 	}
 	u, s, m := sv.Usuarios, sv.Servidores, sv.Mensagens
+	if o.Carteiro != nil {
+		u.UsarRecuperacao(o.Carteiro, o.EnderecoSite)
+	}
 	if o.Limitador != nil {
 		m.UsarLimitador(o.Limitador)
 	}
@@ -81,6 +88,8 @@ func Novo(o Opcoes) (http.Handler, Servicos) {
 
 	mux.Handle("POST /api/cadastro", limitarPorIP(api.Manipulador(u.Cadastrar), o.LoginPorMinuto))
 	mux.Handle("POST /api/entrar", limitarPorIP(api.Manipulador(u.Entrar), o.LoginPorMinuto))
+	mux.Handle("POST /api/senha/esqueci", limitarPorIP(api.Manipulador(u.EsqueciSenha), o.LoginPorMinuto))
+	mux.Handle("POST /api/senha/redefinir", limitarPorIP(api.Manipulador(u.RedefinirSenha), o.LoginPorMinuto))
 	mux.HandleFunc("GET /api/saude", func(w http.ResponseWriter, r *http.Request) {
 		if err := o.DB.PingContext(r.Context()); err != nil {
 			api.Responder(w, http.StatusServiceUnavailable, map[string]string{"estado": "sem banco"})

@@ -94,14 +94,21 @@ function Conta() {
   const { estado, despachar } = useEstado()
   const { setUsuario } = useSessao()
   const [nome, setNome] = useState(estado.eu.nomeExibicao)
+  const [nomeUsuario, setNomeUsuario] = useState(estado.eu.nomeUsuario)
   const [msg, setMsg] = useState('')
+  const usuarioLimpo = nomeUsuario.trim().replace(/^@/, '').toLowerCase()
+  const mudou = nome.trim() !== estado.eu.nomeExibicao || usuarioLimpo !== estado.eu.nomeUsuario
   async function salvar(e) {
     e.preventDefault()
+    const campos = {}
+    if (nome.trim() !== estado.eu.nomeExibicao) campos.nomeExibicao = nome
+    if (usuarioLimpo !== estado.eu.nomeUsuario) campos.nomeUsuario = usuarioLimpo
     try {
-      const u = await api.alterarPerfil({ nomeExibicao: nome })
+      const u = await api.alterarPerfil(campos)
       setUsuario(u)
       despachar({ tipo: 'eu', usuario: u })
-      setMsg('Nome salvo.')
+      setNomeUsuario(u.nomeUsuario)
+      setMsg('Alterações salvas.')
     } catch (err) {
       setMsg(err.message)
     }
@@ -117,14 +124,23 @@ function Conta() {
         </label>
         <label>
           Nome de usuário
-          <input value={`@${estado.eu.nomeUsuario}`} readOnly />
+          <input
+            value={nomeUsuario}
+            onChange={(e) => setNomeUsuario(e.target.value.replace(/^@/, ''))}
+            autoComplete="username"
+            pattern="@?[a-zA-Z0-9_.]{3,32}"
+            title="De 3 a 32 letras, números, ponto ou sublinhado"
+            maxLength={33}
+            required
+          />
+          <small>Seu @ único, usado para entrar e para pedirem amizade. Letras minúsculas, números, ponto e _.</small>
         </label>
         <label>
           E-mail
           <input value={estado.eu.email || ''} readOnly />
           <small>Só você vê o seu e-mail.</small>
         </label>
-        <button className="botao primario" disabled={nome.trim() === estado.eu.nomeExibicao}>
+        <button className="botao primario" disabled={!mudou}>
           Salvar
         </button>
         {msg && <p role="status">{msg}</p>}

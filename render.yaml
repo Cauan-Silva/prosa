@@ -37,3 +37,16 @@ services:
         sync: false
       - key: TURN_SENHA
         sync: false
+      # "Esqueci minha senha": servidor de e-mail e o endereço do site que vai no link.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORTA
+        sync: false
+      - key: SMTP_USUARIO
+        sync: false
+      - key: SMTP_SENHA
+        sync: false
+      - key: SMTP_REMETENTE
+        sync: false
+      - key: ENDERECO_SITE
+        sync: false

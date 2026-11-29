@@ -9,6 +9,7 @@ export default function Entrar({ convite }) {
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [dadosConvite, setDadosConvite] = useState(null)
+  const [aviso, setAviso] = useState('')
 
   useEffect(() => {
     if (!convite) return
@@ -17,6 +18,26 @@ export default function Entrar({ convite }) {
   }, [convite])
 
   const mudar = (campo) => (e) => setCampos({ ...campos, [campo]: e.target.value })
+
+  function trocarModo(novo) {
+    setModo(novo)
+    setErro('')
+    setAviso('')
+  }
+
+  async function pedirLink(e) {
+    e.preventDefault()
+    setErro('')
+    setEnviando(true)
+    try {
+      const r = await api.esqueciSenha(campos.email.trim())
+      setAviso(r.mensagem)
+    } catch (err) {
+      setErro(err.message)
+    } finally {
+      setEnviando(false)
+    }
+  }
 
   async function enviar(e) {
     e.preventDefault()
@@ -58,66 +79,93 @@ export default function Entrar({ convite }) {
         )}
 
         <div className="abas" role="tablist">
-          <button role="tab" aria-selected={modo === 'entrar'} onClick={() => setModo('entrar')}>
+          <button role="tab" aria-selected={modo === 'entrar'} onClick={() => trocarModo('entrar')}>
             Entrar
           </button>
-          <button role="tab" aria-selected={modo === 'cadastro'} onClick={() => setModo('cadastro')}>
+          <button role="tab" aria-selected={modo === 'cadastro'} onClick={() => trocarModo('cadastro')}>
             Criar conta
           </button>
         </div>
 
-        <form onSubmit={enviar} className="formulario">
-          {modo === 'entrar' ? (
+        {modo === 'esqueci' ? (
+          <form onSubmit={pedirLink} className="formulario">
+            <p className="dica">Informe o e-mail da sua conta. Vamos mandar um link para você criar uma senha nova.</p>
             <label>
-              E-mail ou nome de usuário
-              <input value={campos.login} onChange={mudar('login')} autoComplete="username" required autoFocus />
+              E-mail
+              <input type="email" value={campos.email} onChange={mudar('email')} autoComplete="email" required autoFocus />
             </label>
-          ) : (
-            <>
+            {erro && (
+              <p className="erro" role="alert">
+                {erro}
+              </p>
+            )}
+            {aviso && <p role="status">{aviso}</p>}
+            <button className="botao primario grande" disabled={enviando}>
+              {enviando ? 'Um instante…' : aviso ? 'Mandar de novo' : 'Mandar link'}
+            </button>
+            <button type="button" className="link" onClick={() => trocarModo('entrar')}>
+              Voltar para o login
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={enviar} className="formulario">
+            {modo === 'entrar' ? (
               <label>
-                Nome de usuário
-                <input
-                  value={campos.nomeUsuario}
-                  onChange={mudar('nomeUsuario')}
-                  autoComplete="username"
-                  pattern="[a-zA-Z0-9_.]{3,32}"
-                  title="De 3 a 32 letras, números, ponto ou sublinhado"
-                  required
-                  autoFocus
-                />
-                <small>Único, só letras minúsculas, números, ponto e _. Ex.: cauan.silva</small>
+                E-mail ou nome de usuário
+                <input value={campos.login} onChange={mudar('login')} autoComplete="username" required autoFocus />
               </label>
-              <label>
-                Como quer ser chamado
-                <input value={campos.nomeExibicao} onChange={mudar('nomeExibicao')} autoComplete="nickname" maxLength={40} required />
-              </label>
-              <label>
-                E-mail
-                <input type="email" value={campos.email} onChange={mudar('email')} autoComplete="email" required />
-              </label>
-            </>
-          )}
-          <label>
-            Senha
-            <input
-              type="password"
-              value={campos.senha}
-              onChange={mudar('senha')}
-              autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'}
-              minLength={modo === 'cadastro' ? 8 : undefined}
-              required
-            />
-            {modo === 'cadastro' && <small>Pelo menos 8 caracteres.</small>}
-          </label>
-          {erro && (
-            <p className="erro" role="alert">
-              {erro}
-            </p>
-          )}
-          <button className="botao primario grande" disabled={enviando}>
-            {enviando ? 'Um instante…' : modo === 'entrar' ? 'Entrar' : 'Criar conta'}
-          </button>
-        </form>
+            ) : (
+              <>
+                <label>
+                  Nome de usuário
+                  <input
+                    value={campos.nomeUsuario}
+                    onChange={mudar('nomeUsuario')}
+                    autoComplete="username"
+                    pattern="[a-zA-Z0-9_.]{3,32}"
+                    title="De 3 a 32 letras, números, ponto ou sublinhado"
+                    required
+                    autoFocus
+                  />
+                  <small>Único, só letras minúsculas, números, ponto e _. Ex.: cauan.silva</small>
+                </label>
+                <label>
+                  Como quer ser chamado
+                  <input value={campos.nomeExibicao} onChange={mudar('nomeExibicao')} autoComplete="nickname" maxLength={40} required />
+                </label>
+                <label>
+                  E-mail
+                  <input type="email" value={campos.email} onChange={mudar('email')} autoComplete="email" required />
+                </label>
+              </>
+            )}
+            <label>
+              Senha
+              <input
+                type="password"
+                value={campos.senha}
+                onChange={mudar('senha')}
+                autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'}
+                minLength={modo === 'cadastro' ? 8 : undefined}
+                required
+              />
+              {modo === 'cadastro' && <small>Pelo menos 8 caracteres.</small>}
+            </label>
+            {modo === 'entrar' && (
+              <button type="button" className="link esqueci" onClick={() => trocarModo('esqueci')}>
+                Esqueci minha senha
+              </button>
+            )}
+            {erro && (
+              <p className="erro" role="alert">
+                {erro}
+              </p>
+            )}
+            <button className="botao primario grande" disabled={enviando}>
+              {enviando ? 'Um instante…' : modo === 'entrar' ? 'Entrar' : 'Criar conta'}
+            </button>
+          </form>
+        )}
       </section>
     </main>
   )

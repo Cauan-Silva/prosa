@@ -179,7 +179,10 @@ go run ./cmd/carga -url http://localhost:8081,http://localhost:8082 -usuarios 10
 | `VOZ_PORTA_UDP` | Porta UDP única para toda a mídia (padrão: portas aleatórias) |
 | `VOZ_DIRETO_MAX` | Até quantas pessoas a mídia vai direto entre os navegadores, sem passar pelo servidor (padrão: 5; `0` desliga) |
 | `VOZ_IP_PUBLICO` | IP anunciado para a mídia quando o servidor está atrás de NAT ou Docker |
-| `LOGIN_POR_MINUTO` | Tentativas de login e cadastro por IP por minuto (padrão 10) |
+| `LOGIN_POR_MINUTO` | Tentativas de login, cadastro e recuperação de senha por IP por minuto (padrão 10) |
+| `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA` | Servidor de e-mail para o "esqueci minha senha" (Brevo, Resend, Gmail, SES...). Porta padrão 587 com STARTTLS; 465 usa TLS direto. Sem `SMTP_HOST`, o e-mail não sai (em desenvolvimento, o link aparece no log) |
+| `SMTP_REMETENTE` | Quem aparece como remetente, ex.: `Prosa <nao-responda@exemplo.com>` (padrão: `SMTP_USUARIO`) |
+| `ENDERECO_SITE` | Endereço do site que vai no link do e-mail, ex.: `https://prosa.exemplo.com` (obrigatório com `SMTP_HOST`; padrão: `ENDERECO_PUBLICO`, o endereço do Render ou `http://localhost:5173` em desenvolvimento) |
 
 ## Publicar de graça (Render + Neon + Backblaze)
 
