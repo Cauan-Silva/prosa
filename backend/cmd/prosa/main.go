@@ -115,6 +115,9 @@ func rodar() error {
 	}
 
 	var carteiro email.Carteiro = email.Log{MostrarTexto: cfg.Desenvolvimento}
+	for _, aviso := range cfg.AvisosEmail {
+		slog.Warn("configuração do e-mail: " + aviso)
+	}
 	if cfg.TemSMTP() {
 		carteiro = email.SMTP{Host: cfg.SMTPHost, Porta: cfg.SMTPPorta, Usuario: cfg.SMTPUsuario, Senha: cfg.SMTPSenha, Remetente: cfg.SMTPRemetente}
 		slog.Info("e-mails pelo SMTP", "host", cfg.SMTPHost, "porta", cfg.SMTPPorta)

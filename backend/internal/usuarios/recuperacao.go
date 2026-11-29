@@ -48,6 +48,12 @@ func (s *Servico) EsqueciSenha(w http.ResponseWriter, r *http.Request) error {
 	s.recuperando.Add(1)
 	go func() {
 		defer s.recuperando.Done()
+		defer func() {
+			// um erro no envio nunca pode derrubar o servidor
+			if r := recover(); r != nil {
+				slog.Error("recuperação de senha: falha inesperada", "erro", r)
+			}
+		}()
 		s.mandarRecuperacao(ctx, endereco)
 	}()
 	api.Responder(w, http.StatusAccepted, map[string]string{

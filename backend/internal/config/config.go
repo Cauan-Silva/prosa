@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"net/mail"
 	"os"
 	"strconv"
 	"strings"
@@ -28,6 +30,9 @@ type Config struct {
 	SMTPUsuario   string // SMTP_USUARIO
 	SMTPSenha     string // SMTP_SENHA
 	SMTPRemetente string // SMTP_REMETENTE (padrão: SMTP_USUARIO)
+	// Problemas na configuração do e-mail. Não impedem o servidor de subir: o e-mail
+	// fica desligado (ou usa o padrão) e cada aviso vai para o log.
+	AvisosEmail []string
 
 	// Arquivos: S3 compatível (Backblaze B2, Cloudflare R2...) ou pasta local.
 	S3Endpoint string // S3_ENDPOINT
@@ -85,8 +90,9 @@ func Ler() (Config, error) {
 	if c.LoginPorMinuto, err = strconv.Atoi(valor("LOGIN_POR_MINUTO", "10")); err != nil || c.LoginPorMinuto < 1 {
 		return c, errors.New("LOGIN_POR_MINUTO precisa ser um número positivo")
 	}
-	if c.SMTPPorta, err = strconv.Atoi(valor("SMTP_PORTA", "587")); err != nil || c.SMTPPorta < 1 {
-		return c, errors.New("SMTP_PORTA precisa ser um número positivo")
+	if c.SMTPPorta, err = strconv.Atoi(valor("SMTP_PORTA", "587")); err != nil || c.SMTPPorta < 1 || c.SMTPPorta > 65535 {
+		c.AvisosEmail = append(c.AvisosEmail, fmt.Sprintf("SMTP_PORTA %q não é uma porta válida: usando 587", valor("SMTP_PORTA", "")))
+		c.SMTPPorta = 587
 	}
 	c.SMTPRemetente = valor("SMTP_REMETENTE", c.SMTPUsuario)
 	padraoSite := c.EnderecoPublico
@@ -98,11 +104,20 @@ func Ler() (Config, error) {
 	}
 	c.EnderecoSite = strings.TrimRight(valor("ENDERECO_SITE", padraoSite), "/")
 	if c.TemSMTP() {
-		if c.EnderecoSite == "" {
-			return c, errors.New("com SMTP_HOST, defina ENDERECO_SITE (ex.: https://prosa.exemplo.com) para o link de recuperar a senha")
+		desligar := ""
+		switch {
+		case c.EnderecoSite == "":
+			desligar = "falta ENDERECO_SITE (ex.: https://prosa.exemplo.com) para o link de recuperar a senha"
+		case c.SMTPRemetente == "":
+			desligar = "falta SMTP_REMETENTE (ex.: Prosa <nao-responda@exemplo.com>) ou SMTP_USUARIO"
+		default:
+			if _, err := mail.ParseAddress(c.SMTPRemetente); err != nil {
+				desligar = fmt.Sprintf("SMTP_REMETENTE %q não é um endereço válido (ex.: Prosa <nao-responda@exemplo.com>)", c.SMTPRemetente)
+			}
 		}
-		if c.SMTPRemetente == "" {
-			return c, errors.New("com SMTP_HOST, defina SMTP_REMETENTE (ex.: Prosa <nao-responda@exemplo.com>)")
+		if desligar != "" {
+			c.AvisosEmail = append(c.AvisosEmail, desligar+": e-mail de recuperar a senha desligado")
+			c.SMTPHost = ""
 		}
 	}
 	if c.PortaUDP, err = strconv.Atoi(valor("VOZ_PORTA_UDP", "0")); err != nil {
