@@ -52,28 +52,19 @@ func Abrir(ctx context.Context, url string) (*sql.DB, error) {
 	return db, nil
 }
 
+// trava é o número da trava das migrações no PostgreSQL (qualquer um, sempre o mesmo).
+const trava = 7_303_101
+
 // Migrar aplica, em ordem e cada uma numa transação, as migrações ainda não aplicadas.
 // Os arquivos se chamam 001_nome.sql, 002_nome.sql...
-// Várias instâncias subindo juntas não brigam: uma trava no PostgreSQL faz as outras
-// esperarem a primeira terminar.
+//
+// Várias instâncias subindo juntas (ex.: o deploy novo do Render enquanto o antigo ainda
+// roda) não brigam: cada migração trava com pg_advisory_xact_lock dentro da própria
+// transação, confere de novo se já foi aplicada e só então aplica. A trava de transação
+// funciona também pelo pooler do Neon (PgBouncer em modo transação); a trava de sessão
+// que era usada antes não funciona por ele, e dois processos chegaram a aplicar a mesma
+// migração ao mesmo tempo.
 func Migrar(ctx context.Context, banco *sql.DB) error {
-	db, err := banco.Conn(ctx)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	const trava = 7_303_101 // número qualquer, só precisa ser sempre o mesmo
-	if _, err := db.ExecContext(ctx, `SELECT pg_advisory_lock($1)`, trava); err != nil {
-		return err
-	}
-	defer db.ExecContext(context.Background(), `SELECT pg_advisory_unlock($1)`, trava)
-
-	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS migracoes (
-		versao INT PRIMARY KEY,
-		aplicada_em TIMESTAMPTZ NOT NULL DEFAULT now())`); err != nil {
-		return err
-	}
-
 	arquivos, err := fs.Glob(migracoes, "migracoes/*.sql")
 	if err != nil {
 		return err
@@ -86,33 +77,50 @@ func Migrar(ctx context.Context, banco *sql.DB) error {
 		if err != nil {
 			return fmt.Errorf("migração com nome inválido: %s", nome)
 		}
-		var existe bool
-		if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM migracoes WHERE versao = $1)`, versao).Scan(&existe); err != nil {
-			return err
-		}
-		if existe {
-			continue
-		}
 		conteudo, err := migracoes.ReadFile(arquivo)
 		if err != nil {
 			return err
 		}
-		tx, err := db.BeginTx(ctx, nil)
+		aplicou, err := aplicar(ctx, banco, versao, string(conteudo))
 		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, string(conteudo)); err != nil {
-			tx.Rollback()
 			return fmt.Errorf("migração %s: %w", nome, err)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO migracoes (versao) VALUES ($1)`, versao); err != nil {
-			tx.Rollback()
-			return err
+		if aplicou {
+			slog.Info("migração aplicada", "arquivo", nome)
 		}
-		if err := tx.Commit(); err != nil {
-			return err
-		}
-		slog.Info("migração aplicada", "arquivo", nome)
 	}
 	return nil
+}
+
+// aplicar roda uma migração se ela ainda não foi aplicada, tudo numa transação travada.
+func aplicar(ctx context.Context, banco *sql.DB, versao int, conteudo string) (bool, error) {
+	tx, err := banco.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() // sem efeito depois do Commit
+
+	// espera quem estiver migrando; a trava solta sozinha no fim da transação
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, trava); err != nil {
+		return false, err
+	}
+	if _, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS migracoes (
+		versao INT PRIMARY KEY,
+		aplicada_em TIMESTAMPTZ NOT NULL DEFAULT now())`); err != nil {
+		return false, err
+	}
+	var existe bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM migracoes WHERE versao = $1)`, versao).Scan(&existe); err != nil {
+		return false, err
+	}
+	if existe {
+		return false, nil
+	}
+	if _, err := tx.ExecContext(ctx, conteudo); err != nil {
+		return false, err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO migracoes (versao) VALUES ($1)`, versao); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
 }
