@@ -32,6 +32,8 @@ windows = { version = "0.58", features = [
   "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_Threading",
 ] }
+# a macro #[implement] usa o windows-core pelo nome
+windows-core = "0.58"
 
 [profile.release]
 codegen-units = 1
