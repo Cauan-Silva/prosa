@@ -178,6 +178,7 @@ go run ./cmd/carga -url http://localhost:8081,http://localhost:8082 -usuarios 10
 | `TURN_URLS`, `TURN_USUARIO`, `TURN_SENHA` | Ou um servidor TURN fixo (obrigatório ter um TURN onde não entra UDP, como no Render) |
 | `VOZ_PORTA_UDP` | Porta UDP única para toda a mídia (padrão: portas aleatórias) |
 | `VOZ_DIRETO_MAX` | Até quantas pessoas a mídia vai direto entre os navegadores, sem passar pelo servidor (padrão: 5; `0` desliga) |
+| `VOZ_TELA_SERVIDOR` | `auto` (padrão), `sim` ou `nao`. Enquanto alguém compartilha a tela, a sala usa o servidor mesmo sendo pequena: quem transmite manda uma cópia do vídeo em vez de uma por pessoa (1080p60 várias vezes trava até computador bom). No `auto` liga quando há TURN, porta UDP ou IP público configurados |
 | `VOZ_IP_PUBLICO` | IP anunciado para a mídia quando o servidor está atrás de NAT ou Docker |
 | `LOGIN_POR_MINUTO` | Tentativas de login, cadastro e recuperação de senha por IP por minuto (padrão 10) |
 | `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA` | Servidor de e-mail para o "esqueci minha senha" (Brevo, Resend, Gmail, SES...). Porta padrão 587 com STARTTLS; 465 usa TLS direto. Sem `SMTP_HOST`, o e-mail não sai (em desenvolvimento, o link aparece no log) |

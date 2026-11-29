@@ -101,11 +101,15 @@ func rodar() error {
 		Origens: cfg.OrigensWS, Endereco: cfg.EnderecoPublico, Instancia: cfg.Instancia,
 		TurnURLs: cfg.TurnURLs, TurnUsuario: cfg.TurnUsuario, TurnSenha: cfg.TurnSenha, Cloudflare: cloudflare,
 		PortaUDP: cfg.PortaUDP, IPPublico: cfg.IPPublico, MaxDireto: cfg.MaxDireto,
+		TelaPeloServidor: cfg.TelaPeloServidor,
 	})
 	if err != nil {
 		return err
 	}
 	go sfu.Manter(ctx)
+	if cfg.MaxDireto > 0 && !cfg.TelaPeloServidor {
+		slog.Warn("voz: tela compartilhada em sala pequena vai direto (uma cópia por pessoa); configure TURN ou VOZ_TELA_SERVIDOR=sim para mandar pelo servidor")
+	}
 	if len(cfg.TurnURLs) == 0 && cloudflare == nil {
 		slog.Warn("voz sem TURN: funciona na mesma rede ou com UDP liberado; em hospedagens sem UDP (ex.: Render), configure TURN_URLS")
 	}

@@ -13,6 +13,10 @@
 // navegador para navegador e o servidor só repassa a negociação (VOZ_P2P). Assim o
 // áudio e o vídeo não passam pela hospedagem (que cobra o tráfego de saída). Quando a
 // sala passa do limite, todo mundo troca para o modo "sfu"; quando esvazia, volta.
+//
+// Enquanto alguém compartilha a tela a sala também usa o "sfu" (Opcoes.TelaPeloServidor):
+// no direto quem transmite codifica uma cópia do vídeo para cada pessoa, e 1080p60 várias
+// vezes ao mesmo tempo trava até computador bom. Pelo servidor é uma cópia só.
 package voz
 
 import (
@@ -139,6 +143,34 @@ func (s *Sala) retrato() ([]Estado, string, []*participante) {
 	return lista, s.modo, ps
 }
 
+// modoPara diz em que modo a sala deve ficar. Vai para o sfu quando passa do limite do
+// direto ou quando alguém compartilha a tela; volta para o direto só com folga de uma
+// pessoa (total < max), para não ficar trocando quando alguém entra e sai.
+func modoPara(atual string, total, max int, tela, telaPeloServidor bool) string {
+	switch {
+	case max <= 0:
+		return modoSFU
+	case total > max || (tela && telaPeloServidor):
+		return modoSFU
+	case total < max:
+		return modoDireto
+	}
+	return atual
+}
+
+// modoCerto calcula o modo que a sala deveria ter agora (com s.ordem travada).
+func (s *Sala) modoCerto() (atual, certo string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tela := false
+	for _, p := range s.participantes {
+		p.mu.Lock()
+		tela = tela || p.estado.Tela
+		p.mu.Unlock()
+	}
+	return s.modo, modoPara(s.modo, len(s.participantes), s.sfu.o.MaxDireto, tela, s.sfu.o.TelaPeloServidor)
+}
+
 // entrar coloca a pessoa na sala. No modo sfu já abre a conexão de mídia com o servidor;
 // se a sala passou do limite do modo direto, troca todo mundo para o sfu.
 func (s *Sala) entrar(ctx context.Context, p *participante) error {
@@ -150,14 +182,11 @@ func (s *Sala) entrar(ctx context.Context, p *participante) error {
 		antigo.fechar() // entrou de novo (outra aba): a sessão antiga sai
 	}
 	s.participantes[p.estado.UsuarioID] = p
-	total := len(s.participantes)
-	modo := s.modo
 	s.mu.Unlock()
 
-	max := s.sfu.o.MaxDireto
-	switch {
-	case modo == modoDireto && total > max:
-		s.trocarModo(modoSFU)
+	switch modo, certo := s.modoCerto(); {
+	case certo != modo:
+		s.trocarModo(certo)
 	case modo == modoSFU:
 		if err := p.iniciarMidia(ctx); err != nil {
 			return err
@@ -314,10 +343,9 @@ func (s *Sala) sair(p *participante) {
 
 	// Avisa todo mundo antes de fechar a conexão: fechar uma conexão WebRTC que nunca
 	// conectou (ex.: rede sem UDP) pode demorar, e a pessoa não pode ficar "presa" na sala.
-	max := s.sfu.o.MaxDireto
-	if modo == modoSFU && max > 0 && total > 0 && total < max {
-		// voltou a caber no modo direto (com folga de uma pessoa, para não ficar trocando)
-		s.trocarModo(modoDireto)
+	if _, certo := s.modoCerto(); total > 0 && certo != modo {
+		// voltou a caber no modo direto, ou quem compartilhava a tela saiu
+		s.trocarModo(certo)
 	}
 	s.sfu.avisar(context.Background(), s)
 	p.pararMidia()
@@ -570,10 +598,21 @@ func (p *participante) atender(ctx context.Context) error {
 				continue
 			}
 			p.mu.Lock()
+			telaAntes := p.estado.Tela
 			p.estado.Mudo, p.estado.Surdo = d.Mudo || !p.perm.Tem(permissoes.Falar), d.Surdo
 			p.estado.Camera = d.Camera && p.perm.Tem(permissoes.Video)
 			p.estado.Tela = d.Tela && p.perm.Tem(permissoes.Video)
+			mudouTela := telaAntes != p.estado.Tela
 			p.mu.Unlock()
+			if mudouTela {
+				// ligou ou desligou a tela: a sala pode precisar ir para o servidor (ou voltar)
+				s := p.sala
+				s.ordem.Lock()
+				if modo, certo := s.modoCerto(); certo != modo {
+					s.trocarModo(certo)
+				}
+				s.ordem.Unlock()
+			}
 			p.sala.sfu.avisar(ctx, p.sala)
 		case "VOZ_MODERAR":
 			var d struct {

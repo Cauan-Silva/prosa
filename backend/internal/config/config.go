@@ -47,6 +47,10 @@ type Config struct {
 	PortaUDP    int      // VOZ_PORTA_UDP: porta única para a mídia (0 = portas aleatórias)
 	IPPublico   string   // VOZ_IP_PUBLICO: IP anunciado para a mídia (atrás de NAT/Docker)
 	MaxDireto   int      // VOZ_DIRETO_MAX: até quantas pessoas a mídia vai direto entre navegadores (0 = nunca; padrão 5)
+	// VOZ_TELA_SERVIDOR: com alguém compartilhando a tela, a sala usa o servidor (uma cópia
+	// do vídeo só). "auto" (padrão) liga quando o servidor de mídia é alcançável: com TURN,
+	// porta UDP ou IP público configurados, ou em desenvolvimento. "sim" ou "nao" forçam.
+	TelaPeloServidor bool
 }
 
 const segredoDev = "segredo-de-desenvolvimento-do-prosa-troque-em-producao"
@@ -106,6 +110,18 @@ func Ler() (Config, error) {
 	}
 	if c.MaxDireto, err = strconv.Atoi(valor("VOZ_DIRETO_MAX", "5")); err != nil || c.MaxDireto < 0 {
 		return c, errors.New("VOZ_DIRETO_MAX precisa ser um número (0 desliga o modo direto)")
+	}
+
+	switch strings.ToLower(valor("VOZ_TELA_SERVIDOR", "auto")) {
+	case "sim", "true", "1":
+		c.TelaPeloServidor = true
+	case "nao", "não", "false", "0":
+		c.TelaPeloServidor = false
+	case "auto":
+		temTurn := (c.CFTurnID != "" && c.CFTurnToken != "") || len(lista(valor("TURN_URLS", ""))) > 0
+		c.TelaPeloServidor = temTurn || c.PortaUDP > 0 || c.IPPublico != "" || c.Desenvolvimento
+	default:
+		return c, errors.New("VOZ_TELA_SERVIDOR precisa ser auto, sim ou nao")
 	}
 
 	segredo := os.Getenv("JWT_SEGREDO")

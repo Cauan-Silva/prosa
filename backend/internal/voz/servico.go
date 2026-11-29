@@ -46,7 +46,10 @@ type Opcoes struct {
 	// MaxDireto: salas com até este número de pessoas trocam a mídia direto entre os
 	// navegadores (sem passar pelo servidor). 0 = sempre pelo servidor.
 	MaxDireto int
-	IPPublico string // anunciado nos candidatos (atrás de NAT/Docker)
+	// TelaPeloServidor: enquanto alguém compartilha a tela, a sala usa o servidor mesmo
+	// sendo pequena (uma cópia do vídeo em vez de uma por pessoa).
+	TelaPeloServidor bool
+	IPPublico        string // anunciado nos candidatos (atrás de NAT/Docker)
 }
 
 // ICE é um servidor STUN/TURN no formato que o navegador entende.

@@ -59,6 +59,20 @@ export async function escolherCodecTela(potente) {
   return leve
 }
 
+// A placa de vídeo codifica H.264 em 1080p60? (é o codec da tela quando ela vai pelo
+// servidor). Se sim, o automático já começa em 60 fps em vez de esperar subir.
+async function placaAguenta60() {
+  try {
+    const r = await navigator.mediaCapabilities?.encodingInfo?.({
+      type: 'webrtc',
+      video: { contentType: 'video/H264', width: 1920, height: 1080, bitrate: 6_000_000, framerate: 60 },
+    })
+    return !!(r?.supported && r.powerEfficient)
+  } catch {
+    return false
+  }
+}
+
 const NOMES_CODEC = { 'video/av1': 'AV1', 'video/vp9': 'VP9', 'video/vp8': 'VP8', 'video/h264': 'H.264' }
 
 const tipoDeMidia = (tipo) => (tipo === 'audio' || tipo === 'telaAudio' ? 'audio' : 'video')
@@ -72,7 +86,7 @@ const MODOS_TELA = {
   auto: { captura: 30, maxFramerate: 30, maxBitrate: 4_000_000, total: 16_000_000, minimo: 800_000, preferencia: 'maintain-framerate', dica: 'motion' },
   nitido: { captura: 15, maxFramerate: 10, maxBitrate: 1_200_000, total: 3_000_000, minimo: 500_000, preferencia: 'maintain-resolution', dica: 'detail' },
   fluido: { captura: 30, maxFramerate: 30, maxBitrate: 2_000_000, total: 4_000_000, minimo: 700_000, preferencia: 'maintain-framerate', dica: 'motion' },
-  fps60: { captura: 60, maxFramerate: 60, maxBitrate: 4_500_000, total: 8_000_000, minimo: 1_500_000, preferencia: 'maintain-framerate', dica: 'motion' },
+  fps60: { captura: 60, maxFramerate: 60, maxBitrate: 6_000_000, total: 12_000_000, minimo: 1_500_000, preferencia: 'maintain-framerate', dica: 'motion' },
 }
 const modoDaTela = (modo) => MODOS_TELA[modo] || MODOS_TELA.auto
 
@@ -612,7 +626,7 @@ class Sessao {
   iniciarAuto(adaptar = true) {
     this.pararAuto()
     const agora = performance.now()
-    this.auto = { adaptar, nivel: NIVEL_AUTO_INICIAL, amostras: [], bloqueio: {}, inicio: agora, ultimaTroca: agora }
+    this.auto = { adaptar, nivel: this.nivelInicialAuto ?? NIVEL_AUTO_INICIAL, amostras: [], bloqueio: {}, inicio: agora, ultimaTroca: agora }
     this.timerAuto = setInterval(() => this.medirTela(), 2000)
     return adaptar ? this.aplicarNivelAuto() : undefined
   }
@@ -958,7 +972,9 @@ export function VozProvider({ children }) {
             tocar('desligar')
           }
         }
-        s.codecTela = await escolherCodecTela(!!preferencias().voz.telaPotente)
+        const [codec, aguenta60] = await Promise.all([escolherCodecTela(!!preferencias().voz.telaPotente), placaAguenta60()])
+        s.codecTela = codec
+        s.nivelInicialAuto = aguenta60 ? 0 : NIVEL_AUTO_INICIAL
         await s.trocarFaixa('tela', faixa)
         await s.trocarFaixa('telaAudio', som)
         await s.iniciarAuto(s.modoTela === 'auto')
