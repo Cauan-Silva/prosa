@@ -107,8 +107,8 @@ func rodar() error {
 		return err
 	}
 	go sfu.Manter(ctx)
-	if cfg.MaxDireto > 0 && !cfg.TelaPeloServidor {
-		slog.Warn("voz: tela compartilhada em sala pequena vai direto (uma cópia por pessoa); configure TURN ou VOZ_TELA_SERVIDOR=sim para mandar pelo servidor")
+	if cfg.TelaPeloServidor {
+		slog.Info("voz: tela compartilhada passa pelo servidor de mídia (VOZ_TELA_SERVIDOR=sim)")
 	}
 	if len(cfg.TurnURLs) == 0 && cloudflare == nil {
 		slog.Warn("voz sem TURN: funciona na mesma rede ou com UDP liberado; em hospedagens sem UDP (ex.: Render), configure TURN_URLS")
