@@ -1,0 +1,57 @@
+# Compila o Prosa para Android (APK) numa máquina Linux do GitHub.
+# - A cada push que mexe em android/: confere se compila (o APK fica nos "Artifacts").
+# - Tag android-v* (ex.: android-v0.1.0): publica o APK numa Release.
+# Assinatura fixa (para uma versão atualizar por cima da outra): segredos PROSA_KEYSTORE_BASE64,
+# PROSA_KEYSTORE_SENHA, PROSA_KEY_ALIAS e PROSA_KEY_SENHA. Sem eles, sai com a chave de depuração.
+name: App para Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['android/**', '.github/workflows/android.yml']
+    tags: ['android-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: chave de assinatura
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PROSA_KEYSTORE_BASE64 }}
+        if: env.KEYSTORE_BASE64 != ''
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/prosa.jks"
+          echo "PROSA_KEYSTORE=$RUNNER_TEMP/prosa.jks" >> "$GITHUB_ENV"
+      - name: compilar
+        working-directory: android
+        env:
+          PROSA_KEYSTORE_SENHA: ${{ secrets.PROSA_KEYSTORE_SENHA }}
+          PROSA_KEY_ALIAS: ${{ secrets.PROSA_KEY_ALIAS }}
+          PROSA_KEY_SENHA: ${{ secrets.PROSA_KEY_SENHA }}
+        run: |
+          gradle assembleRelease --no-daemon
+          mv app/build/outputs/apk/release/app-release.apk ../Prosa.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prosa-android
+          path: Prosa.apk
+          if-no-files-found: error
+      - name: publicar
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Prosa para Android ${{ github.ref_name }}
+          body: 'Baixe o Prosa.apk no celular e abra para instalar (o Android pede para permitir apps desta fonte).'
+          files: Prosa.apk
