@@ -6,6 +6,7 @@ plugins {
 // sai com a mesma assinatura e atualiza por cima da anterior. Sem ela, sai com a chave de
 // depuração da máquina que compilou (instala, mas cada compilação tem uma chave diferente).
 def chave = System.getenv('PROSA_KEYSTORE')
+def temChave = chave != null && new File(chave).exists()
 
 android {
     namespace 'com.cauansilva.prosa'
@@ -20,7 +21,7 @@ android {
     }
 
     signingConfigs {
-        if (chave && file(chave).exists()) {
+        if (temChave) {
             prosa {
                 storeFile file(chave)
                 storePassword System.getenv('PROSA_KEYSTORE_SENHA')
@@ -33,7 +34,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig (chave && file(chave).exists()) ? signingConfigs.prosa : signingConfigs.debug
+            signingConfig = temChave ? signingConfigs.prosa : signingConfigs.debug
         }
     }
 
