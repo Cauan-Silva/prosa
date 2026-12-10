@@ -58,3 +58,4 @@ jobs:
           name: Prosa para Android ${{ github.ref_name }}
           body: 'Baixe o Prosa.apk no celular e abra para instalar (o Android pede para permitir apps desta fonte).'
           files: Prosa.apk
+          make_latest: false
