@@ -30,10 +30,13 @@ jobs:
       - name: chave de assinatura
         env:
           KEYSTORE_BASE64: ${{ secrets.PROSA_KEYSTORE_BASE64 }}
-        if: env.KEYSTORE_BASE64 != ''
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/prosa.jks"
-          echo "PROSA_KEYSTORE=$RUNNER_TEMP/prosa.jks" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/prosa.jks"
+            echo "PROSA_KEYSTORE=$RUNNER_TEMP/prosa.jks" >> "$GITHUB_ENV"
+          else
+            echo "Sem chave nos segredos: o APK sai com a chave de depuração."
+          fi
       - name: compilar
         working-directory: android
         env:
