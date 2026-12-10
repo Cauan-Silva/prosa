@@ -8,6 +8,7 @@ name: App para Android
 on:
   workflow_dispatch:
   push:
+    branches: ['**']
     paths: ['android/**', '.github/workflows/android.yml']
     tags: ['android-v*']
 
