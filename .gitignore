@@ -21,3 +21,10 @@ Thumbs.db
 /desktop/node_modules/
 /desktop/src-tauri/target/
 /desktop/src-tauri/gen/
+
+# app Android
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/*.jks
