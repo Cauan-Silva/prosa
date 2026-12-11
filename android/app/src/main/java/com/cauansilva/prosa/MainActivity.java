@@ -63,12 +63,15 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new Chrome());
         // Anexos para baixar: o navegador do celular cuida do download.
         web.setDownloadListener((url, ua, disposicao, tipo, tamanho) -> abrirFora(Uri.parse(url)));
+        // O site só mostra o botão "Entrar pelo navegador" quando encontra isto.
+        web.addJavascriptInterface(new Ponte(), "ProsaAndroid");
 
         if (estado != null) {
             web.restoreState(estado);
         } else {
             web.loadUrl(enderecoInicial(getIntent()));
         }
+        receberLogin(getIntent());
     }
 
     private String enderecoInicial(Intent intent) {
@@ -82,6 +85,105 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         Uri dados = intent.getData();
         if (dados != null && HOST.equals(dados.getHost())) web.loadUrl(dados.toString());
+        receberLogin(intent);
+    }
+
+    // ---- Login pelo navegador -------------------------------------------------------------
+    // O app abre /entrar-app no navegador com um desafio (SHA-256 de um segredo que fica só
+    // aqui). A pessoa confirma lá, e o navegador volta com prosa://login?codigo=...&estado=...
+    // O site troca o código por um login só se receber junto o segredo, que o app manda agora.
+
+    private static final String PREFS_LOGIN = "login-navegador";
+    private static final long VALIDADE_PEDIDO_MS = 10 * 60 * 1000;
+    private static final java.util.regex.Pattern CODIGO_VALIDO =
+            java.util.regex.Pattern.compile("^[A-Za-z0-9_.-]{20,2048}$");
+
+    private String loginPendente; // JavaScript a rodar quando a página do Prosa terminar de abrir
+    private boolean paginaPronta;
+
+    private class Ponte {
+        @android.webkit.JavascriptInterface
+        public void entrarPeloNavegador() {
+            runOnUiThread(MainActivity.this::abrirLoginNoNavegador);
+        }
+    }
+
+    private static String aleatorio(int bytes) {
+        byte[] b = new byte[bytes];
+        new java.security.SecureRandom().nextBytes(b);
+        return base64url(b);
+    }
+
+    private static String base64url(byte[] b) {
+        return android.util.Base64.encodeToString(b,
+                android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
+    }
+
+    private void abrirLoginNoNavegador() {
+        String verificador = aleatorio(32);
+        String estado = aleatorio(16);
+        String desafio;
+        try {
+            byte[] soma = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(verificador.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            desafio = base64url(soma);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            return; // todo Android tem SHA-256
+        }
+        getSharedPreferences(PREFS_LOGIN, MODE_PRIVATE).edit()
+                .putString("verificador", verificador)
+                .putString("estado", estado)
+                .putLong("quando", System.currentTimeMillis())
+                .apply();
+
+        Uri endereco = Uri.parse(SITE + "/entrar-app").buildUpon()
+                .appendQueryParameter("desafio", desafio)
+                .appendQueryParameter("estado", estado)
+                .build();
+        // Abre no navegador de verdade (onde a pessoa já está logada), não no próprio app,
+        // que também atende os endereços do Prosa.
+        Intent navegador = new Intent(Intent.ACTION_VIEW, endereco);
+        navegador.addCategory(Intent.CATEGORY_BROWSABLE);
+        navegador.setSelector(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER));
+        try {
+            startActivity(navegador);
+        } catch (ActivityNotFoundException e) {
+            android.widget.Toast.makeText(this, "Nenhum navegador encontrado no celular.", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void receberLogin(Intent intent) {
+        Uri dados = intent != null ? intent.getData() : null;
+        if (dados == null || !"prosa".equals(dados.getScheme()) || !"login".equals(dados.getHost())) return;
+        intent.setData(null); // não repetir se a tela for recriada
+
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS_LOGIN, MODE_PRIVATE);
+        String verificador = prefs.getString("verificador", null);
+        String estado = prefs.getString("estado", null);
+        long quando = prefs.getLong("quando", 0);
+        prefs.edit().clear().apply();
+
+        String codigo = dados.getQueryParameter("codigo");
+        boolean valido = verificador != null && estado != null
+                && estado.equals(dados.getQueryParameter("estado"))
+                && System.currentTimeMillis() - quando < VALIDADE_PEDIDO_MS
+                && codigo != null && CODIGO_VALIDO.matcher(codigo).matches();
+        if (!valido) {
+            android.widget.Toast.makeText(this,
+                    "Esse login não foi pedido por este app, ou demorou demais. Tente de novo.",
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        // codigo e verificador só têm letras, números, "-", "_" e "." (conferido acima).
+        loginPendente = "window.__prosaEntrarApp && window.__prosaEntrarApp('" + codigo + "', '" + verificador + "')";
+        if (paginaPronta) rodarLoginPendente();
+    }
+
+    private void rodarLoginPendente() {
+        if (loginPendente == null) return;
+        String js = loginPendente;
+        loginPendente = null;
+        web.evaluateJavascript(js, null);
     }
 
     @Override
@@ -127,6 +229,14 @@ public class MainActivity extends Activity {
         @Override
         public void onPageStarted(WebView view, String url, Bitmap icone) {
             view.setVisibility(View.VISIBLE);
+            paginaPronta = false;
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            Uri uri = Uri.parse(url);
+            paginaPronta = "https".equals(uri.getScheme()) && HOST.equals(uri.getHost());
+            if (paginaPronta) rodarLoginPendente();
         }
 
         @Override

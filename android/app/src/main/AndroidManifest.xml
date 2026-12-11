@@ -29,6 +29,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Volta do login pelo navegador (prosa://login?codigo=...) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="prosa" android:host="login" />
+            </intent-filter>
             <!-- Links do Prosa (convites, por exemplo) abrem no app -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

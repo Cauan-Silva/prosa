@@ -4,6 +4,11 @@ Um app com o site do Prosa (o mesmo do servidor) numa tela própria, mais o que 
 pedir **microfone e câmera** para a voz, escolher **arquivos** para os anexos, abrir links de fora no
 navegador, abrir **links do Prosa** (convites) direto no app e voltar com o botão de voltar.
 
+**Entrar pelo navegador:** na tela de login do app, o botão abre o Prosa no Chrome; se você já
+estiver logado lá, é só tocar em "Entrar no app". O navegador devolve ao app um código pelo link
+`prosa://login`, que só vale junto com um segredo gerado no celular (como o PKCE do OAuth), e o app
+troca os dois por um login normal (`POST /api/app/codigo` e `POST /api/app/entrar`).
+
 ## Como gerar o APK
 
 O GitHub Actions compila (`.github/workflows/android.yml`):
