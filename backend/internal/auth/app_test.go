@@ -12,7 +12,7 @@ func TestCodigoAppIdaEVolta(t *testing.T) {
 	e := NovoEmissor([]byte("um-segredo-de-teste-com-32-caracteres!"))
 	desafio := DesafioDe(verificadorTeste)
 	// Exemplo do RFC 7636 (PKCE), apêndice B.
-	if desafio != "E9Melhoe2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" {
+	if desafio != "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" {
 		t.Fatalf("desafio errado: %s", desafio)
 	}
 	codigo, err := e.EmitirCodigoApp(7, desafio)
