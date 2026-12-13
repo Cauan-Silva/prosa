@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { api } from '../servicos/api.js'
 import { useSessao } from '../servicos/sessao.jsx'
 
+// Dentro do app Android (android/), que expõe window.ProsaAndroid ao site.
+const noAppAndroid = Boolean(window.ProsaAndroid)
+
 export default function Entrar({ convite }) {
   const { entrar } = useSessao()
   const [modo, setModo] = useState('entrar')
@@ -170,6 +173,14 @@ export default function Entrar({ convite }) {
             <button className="botao primario grande" disabled={enviando}>
               {enviando ? 'Um instante…' : modo === 'entrar' ? 'Entrar' : 'Criar conta'}
             </button>
+            {noAppAndroid && modo === 'entrar' && (
+              <>
+                <button type="button" className="botao grande" onClick={() => window.ProsaAndroid.entrarPeloNavegador()}>
+                  Entrar pelo navegador
+                </button>
+                <p className="dica">Já entrou no Prosa no Chrome? Use a conta de lá, sem digitar a senha.</p>
+              </>
+            )}
           </form>
         )}
       </section>

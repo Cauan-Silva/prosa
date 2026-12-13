@@ -90,6 +90,7 @@ func Novo(o Opcoes) (http.Handler, Servicos) {
 	mux.Handle("POST /api/entrar", limitarPorIP(api.Manipulador(u.Entrar), o.LoginPorMinuto))
 	mux.Handle("POST /api/senha/esqueci", limitarPorIP(api.Manipulador(u.EsqueciSenha), o.LoginPorMinuto))
 	mux.Handle("POST /api/senha/redefinir", limitarPorIP(api.Manipulador(u.RedefinirSenha), o.LoginPorMinuto))
+	mux.Handle("POST /api/app/entrar", limitarPorIP(api.Manipulador(u.EntrarApp), o.LoginPorMinuto))
 	mux.HandleFunc("GET /api/saude", func(w http.ResponseWriter, r *http.Request) {
 		if err := o.DB.PingContext(r.Context()); err != nil {
 			api.Responder(w, http.StatusServiceUnavailable, map[string]string{"estado": "sem banco"})
@@ -99,6 +100,7 @@ func Novo(o Opcoes) (http.Handler, Servicos) {
 	})
 
 	// conta
+	logado("POST /api/app/codigo", u.CodigoApp)
 	logado("GET /api/eu", u.Eu)
 	logado("PATCH /api/eu", u.AlterarPerfil)
 	logado("PUT /api/eu/preferencias", u.SalvarPreferencias)

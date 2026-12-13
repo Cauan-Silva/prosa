@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Assinatura: com a chave guardada nos segredos do GitHub (PROSA_KEYSTORE etc.), toda versão
+// sai com a mesma assinatura e atualiza por cima da anterior. Sem ela, sai com a chave de
+// depuração da máquina que compilou (instala, mas cada compilação tem uma chave diferente).
+def chave = System.getenv('PROSA_KEYSTORE')
+def temChave = chave != null && new File(chave).exists()
+
+android {
+    namespace 'com.cauansilva.prosa'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.cauansilva.prosa'
+        minSdk 24
+        targetSdk 34
+        versionCode 2
+        versionName '0.2.0'
+    }
+
+    signingConfigs {
+        if (temChave) {
+            prosa {
+                storeFile file(chave)
+                storePassword System.getenv('PROSA_KEYSTORE_SENHA')
+                keyAlias System.getenv('PROSA_KEY_ALIAS')
+                keyPassword System.getenv('PROSA_KEY_SENHA')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig = temChave ? signingConfigs.prosa : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

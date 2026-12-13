@@ -11,6 +11,7 @@ if (lerToken()) carregarLogado()
 const Logado = lazy(carregarLogado)
 const Entrar = lazy(() => import('./paginas/Entrar.jsx'))
 const RedefinirSenha = lazy(() => import('./paginas/RedefinirSenha.jsx'))
+const EntrarApp = lazy(() => import('./paginas/EntrarApp.jsx'))
 
 const carregandoTela = <div className="carregando-tela" aria-label="Carregando" />
 
@@ -26,17 +27,22 @@ export default function App() {
   // O link do e-mail de recuperar a senha abre mesmo com alguém logado neste navegador.
   const redefinindo = caminho === '/redefinir-senha'
 
+  // Login do app Android pelo navegador: a pessoa confirma aqui e o login vai para o app.
+  const entrandoApp = caminho === '/entrar-app'
+
   useEffect(() => {
-    if (redefinindo) return
+    if (redefinindo || entrandoApp) return
     if (!carregando && !usuario && caminho !== '/entrar' && !convite) navegar('/entrar', { substituir: true })
     if (usuario && caminho === '/entrar') navegar('/', { substituir: true })
-  }, [usuario, carregando, caminho, convite, redefinindo])
+  }, [usuario, carregando, caminho, convite, redefinindo, entrandoApp])
 
   if (carregando) return carregandoTela
   return (
     <Suspense fallback={carregandoTela}>
       {redefinindo ? (
         <RedefinirSenha />
+      ) : entrandoApp ? (
+        <EntrarApp usuario={usuario} />
       ) : !usuario ? (
         <Entrar convite={convite} />
       ) : (
